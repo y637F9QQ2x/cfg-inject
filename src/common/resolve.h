@@ -176,6 +176,11 @@ static inline PVOID resolve_api(DWORD module_hash, DWORD function_hash)
 #define H_NtTerminateProcess                    0x1703ab2fu
 #define H_NtClose                               0x8b8e133du
 
+/* Heap helpers (kernel32 / ntdll) */
+#define H_GetProcessHeap                        0xc6580d02u
+#define H_RtlAllocateHeap                       0xc0b381dau
+#define H_RtlFreeHeap                           0x70ba71d7u
+
 /* Win32 APIs (kernel32.dll / kernelbase.dll) */
 #define H_CreateProcessW                        0xaeb52e2fu
 #define H_SetProcessValidCallTargets            0xbb6970d6u

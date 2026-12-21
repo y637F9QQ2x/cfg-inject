@@ -1,34 +1,34 @@
 {
-  "name": "cfg-inject",
-  "version": "1.0.0",
-  "command_name": "cfg-inject",
-  "extension_author": "Kazuma Matsumoto",
-  "original_author": "Kazuma Matsumoto",
-  "repo_url": "https://github.com/y637F9QQ2x/cfg-inject",
-  "help": "Shellcode injection via ComponentFilter-gated process creation with shared-section delivery and CFG registration.",
-  "long_help": "Spawns a suspended child process using the undocumented PROC_THREAD_ATTRIBUTE_COMPONENT_FILTER attribute, writes shellcode into a pagefile-backed shared section (RW local, RX remote, strict W^X), registers the entry as a CFG call target, and delivers via APC on the initial thread. Avoids ALLOCVM_REMOTE, WRITEVM_REMOTE, PROTECTEXECVM ETW-TI events. x64 only.",
-  "entrypoint": "go",
-  "depends_on": "coff-loader",
-  "init": "",
-  "files": [
-    {
-      "os": "windows",
-      "arch": "amd64",
-      "path": "cfg_inject.x64.o"
-    }
-  ],
-  "arguments": [
-    {
-      "name": "target",
-      "desc": "Path to target executable (spawned as suspended child)",
-      "type": "string",
-      "optional": false
-    },
-    {
-      "name": "shellcode",
-      "desc": "Path to raw x64 shellcode file (max 64 KB)",
-      "type": "file",
-      "optional": false
-    }
-  ]
+    "name": "cfg-inject",
+    "version": "1.0.0",
+    "command_name": "cfg-inject",
+    "extension_author": "Kazuma Matsumoto",
+    "original_author": "Kazuma Matsumoto",
+    "repo_url": "https://github.com/y637F9QQ2x/cfg-inject",
+    "help": "Shellcode injection via ComponentFilter-gated process creation with shared-section delivery and CFG target registration.",
+    "long_help": "Spawns a suspended child process with the undocumented PROC_THREAD_ATTRIBUTE_COMPONENT_FILTER attribute, writes shellcode to a pagefile-backed shared section (local RW, remote RX, strict W^X), registers the APC entry as a legitimate CFG call target via SetProcessValidCallTargets, then queues an APC on the suspended initial thread.\n\nArguments:\n  target_exe  string  Path to executable to spawn as the injection host\n  shellcode   file    Raw x64 shellcode (max 64 KB)\n\nUsage:\n  cfg-inject C:\\Windows\\System32\\notepad.exe /path/to/shellcode.bin\n\nETW-TI: MapViewRemote + QueueApcThread only. No ALLOCVM_REMOTE, WRITEVM_REMOTE, PROTECTEXECVM, SetContextThread, or THREAD_CREATE_REMOTE.\n\nx64 only.",
+    "entrypoint": "go",
+    "depends_on": "coff-loader",
+    "init": "",
+    "files": [
+        {
+            "os": "windows",
+            "arch": "amd64",
+            "path": "cfg_inject.x64.o"
+        }
+    ],
+    "arguments": [
+        {
+            "name": "target_exe",
+            "desc": "Path to executable to spawn as injection host",
+            "type": "string",
+            "optional": false
+        },
+        {
+            "name": "shellcode",
+            "desc": "Raw x64 shellcode (max 64 KB)",
+            "type": "file",
+            "optional": false
+        }
+    ]
 }

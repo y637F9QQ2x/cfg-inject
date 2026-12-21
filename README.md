@@ -4,7 +4,7 @@ Shellcode injection via ComponentFilter-gated process creation with shared-secti
 
 ## Mechanism
 
-Chains four behaviors discovered through original reverse engineering on Windows 11 Build 29716:
+Chains four behaviors discovered through original reverse engineering on Windows 11 Build 29728:
 
 1. **PROC_THREAD_ATTRIBUTE_COMPONENT_FILTER** (0x0002001D) -- undocumented process-creation attribute. DWORD bitmask, bits 8-31 valid. Enables process creation from restricted contexts where plain CreateProcessW fails.
 2. **Pagefile-backed shared section** -- RW view mapped locally, unmapped, then RX view mapped into child. Strict W^X.
