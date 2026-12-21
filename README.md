@@ -53,6 +53,10 @@ x64 only.
 - Section MaximumProtection is PAGE_EXECUTE_READWRITE (telemetry signal, but strict W^X enforced)
 - CREATE_SUSPENDED is a known behavioral indicator
 
+## Disclaimer
+
+This tool is provided for authorized red-team engagements and security research only. Unauthorized use against systems you do not own or have explicit written permission to test is prohibited. The author assumes no responsibility for misuse or damage caused by this software.
+
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
