@@ -1,23 +1,28 @@
 /*
- * cfg-inject -- ComponentFilter-gated shared-section injection with
- *               cross-process CFG registration.
+ * cfg-inject -- shared-section injection into a suspended child with
+ *               an APC on its initial thread.
  *
- * Novel primitive chain discovered through original reverse engineering
- * on Windows 11 Pro Insider Preview Build 29728:
+ * Primitive chain read statically and tested on Windows 11 Build 26300:
  *
- *   1. PROC_THREAD_ATTRIBUTE_COMPONENT_FILTER (0x0002001D) gated
- *      process creation -- undocumented attribute that enables child
- *      process creation from restricted contexts (SSH sessions,
- *      service isolation).  Valid bitmask: bits 8-31 (0xFFFFFF00).
+ *   1. PROC_THREAD_ATTRIBUTE_TRUSTED_APP (attribute number 29,
+ *      value 0x0002001D) -- an attribute that WinBase.h defines but
+ *      Microsoft Learn does not describe.  kernelbase reads only the
+ *      first byte of its value; bits 8-31 are never read.  With the
+ *      value this tool passes that byte is zero, so kernelbase passes
+ *      nothing for the attribute and NtCreateUserProcess never receives
+ *      it.  The attribute enables nothing and is not needed; its only
+ *      effect is that its presence makes CreateProcessInternalW skip a
+ *      block of post-creation code.
  *
  *   2. Pagefile-backed shared section with RW local / RX remote views.
  *      Strict W^X: no page is ever simultaneously writable + executable.
- *      Avoids ALLOCVM_REMOTE, WRITEVM_REMOTE, PROTECTEXECVM ETW-TI.
+ *      Makes none of the calls that produce ALLOCVM_REMOTE,
+ *      WRITEVM_REMOTE or PROTECTEXECVM.
  *
  *   3. Cross-process CFG call target registration via the Win32
- *      SetProcessValidCallTargets wrapper (NtSetInformationVirtualMemory
- *      broken on build 29716).  Marks the APC entry as a legitimate
- *      Control Flow Guard target.
+ *      SetProcessValidCallTargets wrapper.  Marks offset 0 of the
+ *      remote view valid; that offset is already a valid Control Flow
+ *      Guard target by default, so this registration is not needed.
  *
  *   4. APC delivery on the initial suspended thread -- fires before
  *      the entry point, no SetContextThread or CreateRemoteThread.
@@ -78,11 +83,12 @@ typedef BOOL   (WINAPI *FN_RtlFreeHeap)(PVOID, ULONG, PVOID);
  * Constants
  * ====================================================================== */
 
-/* Undocumented process thread attribute for Component Filter. */
+/* PROC_THREAD_ATTRIBUTE_TRUSTED_APP, attribute number 29.  Defined in
+ * WinBase.h, not described on Microsoft Learn. */
 #define ATTR_COMPONENT_FILTER   0x0002001Du
 
-/* ComponentFilter bitmask -- bit 8 is the minimal valid value.
- * Bits 0-7 are rejected with ERROR_NOT_SUPPORTED. */
+/* Attribute 29 value.  kernelbase reads only the first byte of it;
+ * here that byte is zero, so the kernel never receives the attribute. */
 #define CF_FILTER_VALUE         0x00000100u
 
 /* Section and mapping constants. */
@@ -294,11 +300,14 @@ void go(char *args, int len)
     }
 
     /* ==================================================================
-     * Step 1: Create ComponentFilter-gated child process (CREATE_SUSPENDED)
+     * Step 1: Create the suspended child with attribute 29 (CREATE_SUSPENDED)
      *
-     * PROC_THREAD_ATTRIBUTE_COMPONENT_FILTER enables process creation
-     * from restricted contexts and may suppress ETW-TI events in the
-     * child process's context.
+     * Attribute 29 (PROC_THREAD_ATTRIBUTE_TRUSTED_APP) enables nothing
+     * here: the first byte of its value is zero, so kernelbase passes
+     * nothing for it to the kernel.  Its only effect is that its
+     * presence makes CreateProcessInternalW skip a block of
+     * post-creation code.  Steps 2 to 6 use only the child's handles
+     * and do not depend on it.
      * ================================================================== */
 
     /* Query required size for attribute list (1 attribute). */
@@ -350,13 +359,15 @@ void go(char *args, int len)
      * (local write) and RX (remote execute) views.  No single page is
      * ever simultaneously W+X (strict W^X).
      *
-     * OPSEC: PAGE_EXECUTE_READWRITE (0x40) on NtCreateSection generates
-     * an ETW-TI event for the section creation.  This is architecturally
-     * required for the dual-view pattern (RW local + RX remote cannot be
-     * achieved with PAGE_EXECUTE_READ alone as MaximumProtection).  The
-     * trade-off is accepted: view-level W^X is maintained, and the
-     * alternative (ALLOCVM_REMOTE + WRITEVM_REMOTE) produces strictly
-     * more detectable ETW-TI events.
+     * OPSEC: NtCreateSection produces no ETW-TI event for the section
+     * creation.  The PAGE_EXECUTE_READWRITE (0x40) MaximumProtection is
+     * still an observable signal through section-create logging or a
+     * handle snapshot.  It is architecturally required for the dual-view
+     * pattern (RW local + RX remote cannot be achieved with
+     * PAGE_EXECUTE_READ alone as MaximumProtection).  The trade-off is
+     * accepted: view-level W^X is maintained, and the alternative
+     * (ALLOCVM_REMOTE + WRITEVM_REMOTE) produces strictly more
+     * detectable ETW-TI events.
      * ================================================================== */
 
     secSize.QuadPart = SECTION_SIZE;
@@ -437,8 +448,9 @@ void go(char *args, int len)
      * Step 6: Register CFG call target in child
      *
      * Marks offset 0 of the mapped section as a valid CFG target.
-     * Not strictly required for execution on current builds, but adds
-     * legitimacy (normal code paths register CFG targets).
+     * This registration is not needed: the executable view is already
+     * a valid CFG target by default, so the APC entry passes the CFG
+     * check with or without the call.  Best effort, result ignored.
      * ================================================================== */
 
     cfgInfo.Offset = 0;
