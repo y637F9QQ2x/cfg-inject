@@ -4,7 +4,7 @@ Shellcode injection into a suspended child process through a pagefile-backed sha
 
 ## Mechanism
 
-Chains four behaviors, read statically and tested on Windows 11 Build 26300:
+Chains four behaviors:
 
 1. **PROC_THREAD_ATTRIBUTE_TRUSTED_APP** (attribute number 29, value 0x0002001D) -- a process-creation attribute that WinBase.h defines but Microsoft Learn does not describe. kernelbase reads only the first byte of its value; bits 8-31 are never read. With the value this tool passes (0x00000100) that byte is zero, so kernelbase passes nothing for the attribute and NtCreateUserProcess never receives it. The attribute enables nothing and is not needed; its only effect is that its presence makes CreateProcessInternalW skip a block of post-creation code.
 2. **Pagefile-backed shared section** -- RW view mapped locally, written, unmapped, then RX view mapped into child. Strict W^X: no page is ever writable and executable at the same time.
